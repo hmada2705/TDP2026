@@ -1,0 +1,521 @@
+{
+  "info": {
+    "name": "IssueFlow API",
+    "description": "Ready-to-run golden-path walkthrough for the IssueFlow ticket-tracker REST API. Run \"Login\" first — it captures the JWT into the {{accessToken}} collection variable, which every other request reuses automatically. Requests are grouped to mirror the README API contract.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "projectId", "value": "" },
+    { "key": "ticketId", "value": "" },
+    { "key": "blockerTicketId", "value": "" },
+    { "key": "commentId", "value": "" },
+    { "key": "attachmentId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [ { "key": "token", "value": "{{accessToken}}", "type": "string" } ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (seeded bootstrap admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "pm.test('received an access token', () => pm.expect(body.accessToken).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": [ "{{baseUrl}}" ], "path": [ "auth", "login" ] }
+          },
+          "description": "The app seeds a bootstrap ADMIN account (admin / admin123) on first startup against an empty database — see run.md. Run this request first; its test script captures {{accessToken}} for every other request in the collection."
+        },
+        {
+          "name": "Register developer user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('userId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"jdoe\",\n  \"email\": \"jdoe@example.com\",\n  \"fullName\": \"Jane Doe\",\n  \"role\": \"DEVELOPER\",\n  \"password\": \"secret123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/users", "host": [ "{{baseUrl}}" ], "path": [ "users" ] }
+          }
+        },
+        {
+          "name": "Get current user (me)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": [ "{{baseUrl}}" ], "path": [ "auth", "me" ] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/auth/logout", "host": [ "{{baseUrl}}" ], "path": [ "auth", "logout" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/users", "host": [ "{{baseUrl}}" ], "path": [ "users" ] }
+          }
+        },
+        {
+          "name": "Get user by id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/users/{{userId}}", "host": [ "{{baseUrl}}" ], "path": [ "users", "{{userId}}" ] }
+          }
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane A. Doe\",\n  \"role\": \"DEVELOPER\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/users/update/{{userId}}", "host": [ "{{baseUrl}}" ], "path": [ "users", "update", "{{userId}}" ] }
+          }
+        },
+        {
+          "name": "Delete user",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/users/{{userId}}", "host": [ "{{baseUrl}}" ], "path": [ "users", "{{userId}}" ] }
+          }
+        },
+        {
+          "name": "Get mentions for user",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}/mentions?page=1&pageSize=20",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "users", "{{userId}}", "mentions" ],
+              "query": [ { "key": "page", "value": "1" }, { "key": "pageSize", "value": "20" } ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "List projects",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects", "host": [ "{{baseUrl}}" ], "path": [ "projects" ] }
+          }
+        },
+        {
+          "name": "Create project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('projectId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sample Project\",\n  \"description\": \"A sample project\",\n  \"ownerId\": {{userId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/projects", "host": [ "{{baseUrl}}" ], "path": [ "projects" ] }
+          }
+        },
+        {
+          "name": "Get project by id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}", "host": [ "{{baseUrl}}" ], "path": [ "projects", "{{projectId}}" ] }
+          }
+        },
+        {
+          "name": "Update project",
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"description\": \"Updated description\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}", "host": [ "{{baseUrl}}" ], "path": [ "projects", "{{projectId}}" ] }
+          }
+        },
+        {
+          "name": "Get project workload",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/workload", "host": [ "{{baseUrl}}" ], "path": [ "projects", "{{projectId}}", "workload" ] }
+          }
+        },
+        {
+          "name": "Soft-delete project",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}", "host": [ "{{baseUrl}}" ], "path": [ "projects", "{{projectId}}" ] }
+          }
+        },
+        {
+          "name": "List soft-deleted projects (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/deleted", "host": [ "{{baseUrl}}" ], "path": [ "projects", "deleted" ] }
+          }
+        },
+        {
+          "name": "Restore project (ADMIN)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/restore", "host": [ "{{baseUrl}}" ], "path": [ "projects", "{{projectId}}", "restore" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tickets",
+      "item": [
+        {
+          "name": "List tickets by project",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets?projectId={{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "tickets" ],
+              "query": [ { "key": "projectId", "value": "{{projectId}}" } ]
+            }
+          }
+        },
+        {
+          "name": "Create ticket (auto-assignment if no assigneeId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('ticketId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fix login bug\",\n  \"description\": \"Users can't log in with special characters in their password\",\n  \"status\": \"TODO\",\n  \"priority\": \"HIGH\",\n  \"type\": \"BUG\",\n  \"projectId\": {{projectId}},\n  \"dueDate\": \"2026-04-01T00:00:00Z\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets", "host": [ "{{baseUrl}}" ], "path": [ "tickets" ] }
+          }
+        },
+        {
+          "name": "Create blocker ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('blockerTicketId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Set up CI pipeline\",\n  \"description\": \"Needed before the login fix can be verified automatically\",\n  \"status\": \"TODO\",\n  \"priority\": \"MEDIUM\",\n  \"type\": \"TECHNICAL\",\n  \"projectId\": {{projectId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets", "host": [ "{{baseUrl}}" ], "path": [ "tickets" ] }
+          }
+        },
+        {
+          "name": "Get ticket by id",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}" ] }
+          }
+        },
+        {
+          "name": "Update ticket (advance status / reassign / reprioritize)",
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"priority\": \"HIGH\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}" ] }
+          }
+        },
+        {
+          "name": "Export tickets to CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/export?projectId={{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "tickets", "export" ],
+              "query": [ { "key": "projectId", "value": "{{projectId}}" } ]
+            }
+          }
+        },
+        {
+          "name": "Import tickets from CSV",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "projectId", "value": "{{projectId}}", "type": "text" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/import", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "import" ] }
+          }
+        },
+        {
+          "name": "Soft-delete ticket",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}" ] }
+          }
+        },
+        {
+          "name": "List soft-deleted tickets (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tickets/deleted?projectId={{projectId}}",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "tickets", "deleted" ],
+              "query": [ { "key": "projectId", "value": "{{projectId}}" } ]
+            }
+          }
+        },
+        {
+          "name": "Restore ticket (ADMIN)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/restore", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "restore" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dependencies",
+      "item": [
+        {
+          "name": "Add a dependency (blocked by)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blockedBy\": {{blockerTicketId}}\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/dependencies", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "dependencies" ] }
+          }
+        },
+        {
+          "name": "List dependencies",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/dependencies", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "dependencies" ] }
+          }
+        },
+        {
+          "name": "Remove a dependency",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/dependencies/{{blockerTicketId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "dependencies", "{{blockerTicketId}}" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments & Mentions",
+      "item": [
+        {
+          "name": "List comments for ticket",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "comments" ] }
+          }
+        },
+        {
+          "name": "Add a comment (with @mention)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('commentId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{userId}},\n  \"content\": \"Hey @jdoe, can you take a look at this?\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "comments" ] }
+          }
+        },
+        {
+          "name": "Update a comment",
+          "request": {
+            "method": "PATCH",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Updated: @jdoe please prioritize this one.\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments/{{commentId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "comments", "{{commentId}}" ] }
+          }
+        },
+        {
+          "name": "Delete a comment",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments/{{commentId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "comments", "{{commentId}}" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attachments",
+      "item": [
+        {
+          "name": "List attachments for ticket",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/attachments", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "attachments" ] }
+          }
+        },
+        {
+          "name": "Upload attachment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('attachmentId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/attachments", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "attachments" ] }
+          }
+        },
+        {
+          "name": "Delete attachment",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/tickets/{{ticketId}}/attachments/{{attachmentId}}", "host": [ "{{baseUrl}}" ], "path": [ "tickets", "{{ticketId}}", "attachments", "{{attachmentId}}" ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit Log",
+      "item": [
+        {
+          "name": "Get audit logs (unfiltered)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/audit-logs", "host": [ "{{baseUrl}}" ], "path": [ "audit-logs" ] }
+          }
+        },
+        {
+          "name": "Get audit logs (filtered by entityType + action)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/audit-logs?entityType=TICKET&action=CREATE",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "audit-logs" ],
+              "query": [ { "key": "entityType", "value": "TICKET" }, { "key": "action", "value": "CREATE" } ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
